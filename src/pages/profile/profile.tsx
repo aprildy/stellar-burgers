@@ -1,52 +1,39 @@
+import { selectSession } from '@selectors';
+import { clearError, updateUser } from '@slices/user';
+import { Preloader } from '@ui';
 import { ProfileUI } from '@ui-pages';
-import { type SyntheticEvent, useEffect, useState } from 'react';
+import { type SyntheticEvent, useState } from 'react';
 
-export const Profile = (): React.JSX.Element => {
-  /** TODO: Взять переменную из стора */
-  const user = {
-    name: '',
-    email: '',
-  };
+import { useSelector, useDispatch } from '@services/store';
 
-  const [formValue, setFormValue] = useState({
-    name: user.name,
-    email: user.email,
-    password: '',
-  });
+import type { TRegisterData } from '@api';
 
-  useEffect(() => {
-    setFormValue((prevState) => ({
-      ...prevState,
-      name: user?.name || '',
-      email: user?.email || '',
-    }));
-  }, [user]);
-
-  const isFormChanged =
-    formValue.name !== user?.name ||
-    formValue.email !== user?.email ||
-    !!formValue.password;
-
+export const Profile = (): React.JSX.Element | null => {
+  const dispatch = useDispatch();
+  const { user, isLoading } = useSelector(selectSession);
+  const [draft, setDraft] = useState<TRegisterData | null>(null);
+  if (!user) return null;
+  const formValue = draft ?? { name: user.name, email: user.email, password: '' };
+  const changes: Partial<TRegisterData> = {};
+  if (formValue.name !== user.name) changes.name = formValue.name;
+  if (formValue.email !== user.email) changes.email = formValue.email;
+  if (formValue.password) changes.password = formValue.password;
+  const isFormChanged = Object.keys(changes).length > 0;
   const handleSubmit = (e: SyntheticEvent): void => {
     e.preventDefault();
-  };
-
-  const handleCancel = (e: SyntheticEvent): void => {
-    e.preventDefault();
-    setFormValue({
-      name: user.name,
-      email: user.email,
-      password: '',
+    if (isLoading || !isFormChanged) return;
+    void dispatch(updateUser(changes)).then((result) => {
+      if (updateUser.fulfilled.match(result)) setDraft(null);
     });
   };
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    setFormValue((prevState) => ({
-      ...prevState,
-      [e.target.name]: e.target.value,
-    }));
+  const handleCancel = (): void => {
+    setDraft(null);
+    dispatch(clearError());
   };
-
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    setDraft({ ...formValue, [e.target.name]: e.target.value });
+  };
+  if (isLoading) return <Preloader />;
   return (
     <ProfileUI
       formValue={formValue}

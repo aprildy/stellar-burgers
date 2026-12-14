@@ -4,6 +4,8 @@ import {
   loginUserApi,
   registerUserApi,
   getUserApi,
+  logoutApi,
+  updateUserApi,
   refreshToken,
   type TLoginData,
   type TRegisterData,
@@ -15,7 +17,7 @@ import {
   type SerializedError,
 } from '@reduxjs/toolkit';
 
-import { getCookie, setCookie } from '@utils/cookie';
+import { getCookie, setCookie, deleteCookie } from '@utils/cookie';
 
 import type { TUser } from '@utils-types';
 
@@ -56,6 +58,21 @@ export const login = createAsyncThunk('user/login', async (data: TLoginData) =>
 export const register = createAsyncThunk('user/register', async (data: TRegisterData) =>
   saveSession(await registerUserApi(data))
 );
+export const updateUser = createAsyncThunk(
+  'user/update',
+  async (data: Partial<TRegisterData>) => {
+    const response = await updateUserApi(data);
+    if (!response.success) throw new Error('Не удалось сохранить данные');
+    return response.user;
+  }
+);
+export const logout = createAsyncThunk('user/logout', async () => {
+  const response = await logoutApi();
+  if (!response.success) throw new Error('Не удалось выйти');
+  deleteCookie('accessToken');
+  localStorage.removeItem('refreshToken');
+  return null;
+});
 export const forgotPassword = createAsyncThunk('user/forgot', forgotPasswordApi);
 export const resetPassword = createAsyncThunk('user/reset', resetPasswordApi);
 
@@ -95,6 +112,12 @@ const userSlice = createSlice({
       .addCase(register.pending, startLoading)
       .addCase(register.fulfilled, saveUser)
       .addCase(register.rejected, handleError)
+      .addCase(updateUser.pending, startLoading)
+      .addCase(updateUser.fulfilled, saveUser)
+      .addCase(updateUser.rejected, handleError)
+      .addCase(logout.pending, startLoading)
+      .addCase(logout.fulfilled, saveUser)
+      .addCase(logout.rejected, handleError)
       .addCase(forgotPassword.pending, startLoading)
       .addCase(forgotPassword.fulfilled, (state) => {
         state.isLoading = false;
