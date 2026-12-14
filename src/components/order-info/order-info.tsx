@@ -1,22 +1,29 @@
+import { selectIngredients, selectOrderDetails } from '@selectors';
+import { loadOrder } from '@slices/feed';
 import { Preloader, OrderInfoUI } from '@ui';
-import { useMemo } from 'react';
+import { useMemo, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
+
+import { useSelector, useDispatch } from '@services/store';
 
 import type { TIngredient } from '@utils-types';
 
 export const OrderInfo = (): React.JSX.Element => {
-  /** TODO: взять переменные orderData и ingredients из стора */
-  const orderData = {
-    createdAt: '',
-    ingredients: [],
-    _id: '',
-    status: '',
-    name: '',
-    updatedAt: 'string',
-    number: 0,
-  };
+  const number = Number(useParams().number);
+  const ingredients = useSelector(selectIngredients);
+  const dispatch = useDispatch();
+  const { publicList, history, order, orderError } = useSelector(selectOrderDetails);
+  const knownOrder =
+    history.orders.find((item) => item.number === number) ??
+    publicList.orders.find((item) => item.number === number);
+  const invalid = !Number.isSafeInteger(number) || number <= 0;
+  useEffect(() => {
+    if (knownOrder || invalid) return;
+    const request = dispatch(loadOrder(number));
+    return (): void => request.abort();
+  }, [dispatch, number, invalid, knownOrder]);
 
-  const ingredients: TIngredient[] = [];
-
+  const orderData = knownOrder ?? (order?.number === number ? order : null);
   /* Готовим данные для отображения */
   const orderInfo = useMemo(() => {
     if (!orderData || !ingredients.length) return null;
@@ -57,6 +64,7 @@ export const OrderInfo = (): React.JSX.Element => {
     };
   }, [orderData, ingredients]);
 
+  if (invalid || (!knownOrder && orderError)) return <p>Заказ не найден</p>;
   if (!orderInfo) {
     return <Preloader />;
   }
