@@ -1,0 +1,111 @@
+import {
+  forgotPasswordApi,
+  resetPasswordApi,
+  loginUserApi,
+  registerUserApi,
+  getUserApi,
+  refreshToken,
+  type TLoginData,
+  type TRegisterData,
+} from '@api';
+import {
+  createAsyncThunk,
+  createSlice,
+  type PayloadAction,
+  type SerializedError,
+} from '@reduxjs/toolkit';
+
+import { getCookie, setCookie } from '@utils/cookie';
+
+import type { TUser } from '@utils-types';
+
+type SessionState = {
+  user: TUser | null;
+  checked: boolean;
+  isLoading: boolean;
+  error?: string;
+};
+const initialState: SessionState = { user: null, checked: false, isLoading: false };
+
+const saveSession = ({
+  accessToken,
+  refreshToken,
+  user,
+}: Awaited<ReturnType<typeof loginUserApi>>): TUser => {
+  setCookie('accessToken', accessToken);
+  localStorage.setItem('refreshToken', refreshToken);
+  return user;
+};
+export const restoreSession = createAsyncThunk(
+  'user/restore',
+  async () => {
+    if (!getCookie('accessToken')) {
+      if (!localStorage.getItem('refreshToken')) return null;
+      await refreshToken();
+    }
+    return (await getUserApi()).user;
+  },
+  {
+    condition: (_, { getState }) =>
+      !(getState() as { user: SessionState }).user.isLoading,
+  }
+);
+export const login = createAsyncThunk('user/login', async (data: TLoginData) =>
+  saveSession(await loginUserApi(data))
+);
+export const register = createAsyncThunk('user/register', async (data: TRegisterData) =>
+  saveSession(await registerUserApi(data))
+);
+export const forgotPassword = createAsyncThunk('user/forgot', forgotPasswordApi);
+export const resetPassword = createAsyncThunk('user/reset', resetPasswordApi);
+
+const startLoading = (state: SessionState): void => {
+  state.isLoading = true;
+  state.error = undefined;
+};
+
+const saveUser = (state: SessionState, action: PayloadAction<TUser | null>): void => {
+  state.user = action.payload;
+  state.isLoading = false;
+  state.checked = true;
+};
+
+const handleError = (state: SessionState, action: { error: SerializedError }): void => {
+  state.isLoading = false;
+  state.checked = true;
+  state.error = action.error.message;
+};
+
+const userSlice = createSlice({
+  name: 'user',
+  initialState,
+  reducers: {
+    clearError(state) {
+      state.error = undefined;
+    },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(restoreSession.pending, startLoading)
+      .addCase(restoreSession.fulfilled, saveUser)
+      .addCase(restoreSession.rejected, handleError)
+      .addCase(login.pending, startLoading)
+      .addCase(login.fulfilled, saveUser)
+      .addCase(login.rejected, handleError)
+      .addCase(register.pending, startLoading)
+      .addCase(register.fulfilled, saveUser)
+      .addCase(register.rejected, handleError)
+      .addCase(forgotPassword.pending, startLoading)
+      .addCase(forgotPassword.fulfilled, (state) => {
+        state.isLoading = false;
+      })
+      .addCase(forgotPassword.rejected, handleError)
+      .addCase(resetPassword.pending, startLoading)
+      .addCase(resetPassword.fulfilled, (state) => {
+        state.isLoading = false;
+      })
+      .addCase(resetPassword.rejected, handleError);
+  },
+});
+export const { clearError } = userSlice.actions;
+export default userSlice.reducer;

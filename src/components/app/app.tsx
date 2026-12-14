@@ -12,6 +12,7 @@ import {
 } from '@pages';
 import { selectCatalog } from '@selectors';
 import { loadIngredients } from '@slices/ingredients';
+import { restoreSession, clearError } from '@slices/user';
 import { Preloader } from '@ui';
 import { clsx } from 'clsx';
 import { useEffect } from 'react';
@@ -26,6 +27,8 @@ import {
 } from 'react-router-dom';
 
 import { useDispatch, useSelector } from '@services/store';
+
+import { ProtectedRoute } from '../protected-route';
 
 import '../../index.css';
 
@@ -74,7 +77,7 @@ const detailRoutes = (modal: boolean): React.JSX.Element => (
   <Route element={<CatalogRoute />}>
     <Route path="/ingredients/:id" element={<Details modal={modal} />} />
     <Route path="/feed/:number" element={<Details modal={modal} />} />
-    <Route>
+    <Route element={<ProtectedRoute />}>
       <Route path="/profile/orders/:number" element={<Details modal={modal} />} />
     </Route>
   </Route>
@@ -83,8 +86,12 @@ const detailRoutes = (modal: boolean): React.JSX.Element => (
 const App = (): React.JSX.Element => {
   const dispatch = useDispatch();
   const location = useLocation();
+  useEffect(() => {
+    dispatch(clearError());
+  }, [dispatch, location.pathname]);
   const background = (location.state as { background?: Location } | null)?.background;
   useEffect(() => {
+    void dispatch(restoreSession());
     void dispatch(loadIngredients());
   }, [dispatch]);
   return (
@@ -95,13 +102,13 @@ const App = (): React.JSX.Element => {
           <Route path="/" element={<ConstructorPage />} />
           <Route path="/feed" element={<Feed />} />
         </Route>
-        <Route>
+        <Route element={<ProtectedRoute guestOnly />}>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
         </Route>
-        <Route>
+        <Route element={<ProtectedRoute />}>
           <Route path="/profile" element={<Profile />} />
           <Route element={<CatalogRoute />}>
             <Route path="/profile/orders" element={<ProfileOrders />} />
