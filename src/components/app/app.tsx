@@ -10,19 +10,38 @@ import {
   ProfileOrders,
   NotFound404,
 } from '@pages';
+import { selectCatalog } from '@selectors';
+import { loadIngredients } from '@slices/ingredients';
+import { Preloader } from '@ui';
 import { clsx } from 'clsx';
+import { useEffect } from 'react';
 import {
   Routes,
   Route,
+  Outlet,
   useLocation,
   useNavigate,
   useParams,
   type Location,
 } from 'react-router-dom';
 
+import { useDispatch, useSelector } from '@services/store';
+
 import '../../index.css';
 
 import styles from './app.module.css';
+
+const CatalogRoute = (): React.JSX.Element => {
+  const { ingredients, isLoading, error } = useSelector(selectCatalog);
+  if (isLoading) return <Preloader />;
+  if (error || !ingredients.length)
+    return (
+      <p className={clsx(styles.message, 'text text_type_main-medium')}>
+        {error ?? 'Нет ингредиентов'}
+      </p>
+    );
+  return <Outlet />;
+};
 
 const Details = ({ modal = false }: { modal?: boolean }): React.JSX.Element => {
   const { number } = useParams();
@@ -52,7 +71,7 @@ const Details = ({ modal = false }: { modal?: boolean }): React.JSX.Element => {
 };
 
 const detailRoutes = (modal: boolean): React.JSX.Element => (
-  <Route>
+  <Route element={<CatalogRoute />}>
     <Route path="/ingredients/:id" element={<Details modal={modal} />} />
     <Route path="/feed/:number" element={<Details modal={modal} />} />
     <Route>
@@ -62,13 +81,17 @@ const detailRoutes = (modal: boolean): React.JSX.Element => (
 );
 
 const App = (): React.JSX.Element => {
+  const dispatch = useDispatch();
   const location = useLocation();
   const background = (location.state as { background?: Location } | null)?.background;
+  useEffect(() => {
+    void dispatch(loadIngredients());
+  }, [dispatch]);
   return (
     <div className={styles.app}>
       <AppHeader />
       <Routes location={background ?? location}>
-        <Route>
+        <Route element={<CatalogRoute />}>
           <Route path="/" element={<ConstructorPage />} />
           <Route path="/feed" element={<Feed />} />
         </Route>
@@ -80,7 +103,7 @@ const App = (): React.JSX.Element => {
         </Route>
         <Route>
           <Route path="/profile" element={<Profile />} />
-          <Route>
+          <Route element={<CatalogRoute />}>
             <Route path="/profile/orders" element={<ProfileOrders />} />
           </Route>
         </Route>
