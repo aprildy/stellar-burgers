@@ -11,6 +11,7 @@ import styles from './order-info.module.css';
 
 export const OrderInfoUI = memo(function OrderInfoUI({
   orderInfo,
+  catalogMessage,
 }: OrderInfoUIProps): React.JSX.Element {
   return (
     <div className={styles.wrap}>
@@ -19,6 +20,7 @@ export const OrderInfoUI = memo(function OrderInfoUI({
       </h3>
       <OrderStatus status={orderInfo.status} />
       <p className={`text text_type_main-medium pt-15 pb=6`}>Состав:</p>
+      {catalogMessage && <p role="status">{catalogMessage}</p>}
       <ul className={`${styles.list} mb-8`}>
         {Object.values(orderInfo.ingredientsInfo).map((item, index) => (
           <li className={`pb-4 pr-6 ${styles.item}`} key={index}>
@@ -42,7 +44,7 @@ export const OrderInfoUI = memo(function OrderInfoUI({
           <FormattedDate date={orderInfo.date} />
         </p>
         <span className={`text text_type_digits-default pr-4 ${styles.total}`}>
-          {orderInfo.total}
+          {catalogMessage ? '—' : orderInfo.total}
         </span>
         <CurrencyIcon type={'primary'} />
       </div>

@@ -1,6 +1,9 @@
+import { selectIngredients } from '@selectors';
 import { OrderCardUI } from '@ui';
 import { memo, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
+
+import { useSelector } from '@services/store';
 
 import type { OrderCardProps } from './type';
 import type { TIngredient } from '@utils-types';
@@ -9,15 +12,12 @@ const maxIngredients = 6;
 
 export const OrderCard = memo(function OrderCard({
   order,
-}: OrderCardProps): React.JSX.Element | null {
+}: OrderCardProps): React.JSX.Element {
   const location = useLocation();
 
-  // TODO: Взять переменную из стора
-  const ingredients: TIngredient[] = [];
+  const ingredients = useSelector(selectIngredients);
 
   const orderInfo = useMemo(() => {
-    if (!ingredients.length) return null;
-
     const ingredientsInfo = order.ingredients.reduce(
       (acc: TIngredient[], item: string) => {
         const ingredient = ingredients.find((ing) => ing._id === item);
@@ -47,13 +47,12 @@ export const OrderCard = memo(function OrderCard({
     };
   }, [order, ingredients]);
 
-  if (!orderInfo) return null;
-
   return (
     <OrderCardUI
       orderInfo={orderInfo}
       maxIngredients={maxIngredients}
       locationState={{ background: location }}
+      hasIngredients={ingredients.length > 0}
     />
   );
 });

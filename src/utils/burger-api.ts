@@ -33,45 +33,81 @@ type TRefreshResponse = TServerResponse<{
   accessToken: string;
 }>;
 
-export const refreshToken = (): Promise<TRefreshResponse> =>
-  fetch(`${URL}/auth/token`, {
+type RefreshSession = {
+  token: string;
+  pending?: Promise<TRefreshResponse>;
+};
+
+let refreshSession: RefreshSession | undefined;
+
+export const resetRefreshSession = (): void => {
+  refreshSession = undefined;
+};
+
+const getRefreshSession = (): RefreshSession | undefined => {
+  const token = localStorage.getItem('refreshToken');
+  if (refreshSession?.token !== token) {
+    refreshSession = token ? { token } : undefined;
+  }
+  return refreshSession;
+};
+
+export const refreshToken = (): Promise<TRefreshResponse> => {
+  const session = getRefreshSession();
+  if (!session) return Promise.reject(new Error('Сессия истекла'));
+  if (session.pending) return session.pending;
+
+  session.pending = fetch(`${URL}/auth/token`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json;charset=utf-8',
     },
-    body: JSON.stringify({
-      token: localStorage.getItem('refreshToken'),
-    }),
+    body: JSON.stringify({ token: session.token }),
   })
     .then((res) => checkResponse<TRefreshResponse>(res))
     .then((refreshData) => {
-      if (!refreshData.success) {
-        return Promise.reject(toApiError(refreshData));
-      }
+      if (!refreshData.success) throw toApiError(refreshData);
+      if (getRefreshSession() !== session) throw new Error('Сессия изменилась');
+      session.token = refreshData.refreshToken;
       localStorage.setItem('refreshToken', refreshData.refreshToken);
       setCookie('accessToken', refreshData.accessToken);
       return refreshData;
+    })
+    .finally(() => {
+      session.pending = undefined;
     });
+  return session.pending;
+};
 
 export const fetchWithRefresh = async <T>(
   url: RequestInfo,
   options: RequestInit
 ): Promise<T> => {
+  const session = getRefreshSession();
+  const originalAccessToken = getCookie('accessToken');
   try {
     const res = await fetch(url, options);
     return await checkResponse<T>(res);
-  } catch (err) {
-    if ((err as { message: string }).message === 'jwt expired') {
-      const refreshData = await refreshToken();
-      if (options.headers) {
-        (options.headers as Record<string, string>).authorization =
-          refreshData.accessToken;
-      }
-      const res = await fetch(url, options);
-      return await checkResponse<T>(res);
-    } else {
-      return Promise.reject(toApiError(err));
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      error.message !== 'jwt expired' ||
+      !session ||
+      getRefreshSession() !== session
+    ) {
+      throw toApiError(error);
     }
+
+    let accessToken = getCookie('accessToken');
+    if (!accessToken || accessToken === originalAccessToken) {
+      accessToken = (await refreshToken()).accessToken;
+    }
+    if (getRefreshSession() !== session) throw new Error('Сессия изменилась');
+
+    const headers = new Headers(options.headers);
+    headers.set('authorization', accessToken);
+    const res = await fetch(url, { ...options, headers });
+    return checkResponse<T>(res);
   }
 };
 

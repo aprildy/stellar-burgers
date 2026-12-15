@@ -4,6 +4,8 @@ import type { OrderStatusProps } from './type';
 
 const STATUS_TEXT: Record<string, string | undefined> = {
   pending: 'Готовится',
+  canceled: 'Отменён',
+  cancelled: 'Отменён',
   done: 'Выполнен',
   created: 'Создан',
 };

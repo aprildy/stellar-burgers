@@ -1,25 +1,39 @@
+import { selectCatalogMessage, selectIngredients, selectOrderDetails } from '@selectors';
+import { loadOrder } from '@slices/feed';
 import { Preloader, OrderInfoUI } from '@ui';
-import { useMemo } from 'react';
+import { useMemo, useEffect } from 'react';
+import { useMatch, useParams } from 'react-router-dom';
+
+import { useSelector, useDispatch } from '@services/store';
 
 import type { TIngredient } from '@utils-types';
 
-export const OrderInfo = (): React.JSX.Element => {
-  /** TODO: взять переменные orderData и ingredients из стора */
-  const orderData = {
-    createdAt: '',
-    ingredients: [],
-    _id: '',
-    status: '',
-    name: '',
-    updatedAt: 'string',
-    number: 0,
-  };
+export const OrderInfo = ({
+  fromList = false,
+}: {
+  fromList?: boolean;
+}): React.JSX.Element => {
+  const number = Number(useParams().number);
+  const isHistory = Boolean(useMatch('/profile/orders/:number'));
+  const ingredients = useSelector(selectIngredients);
+  const catalogMessage = useSelector(selectCatalogMessage);
+  const dispatch = useDispatch();
+  const { publicList, history, order, orderError } = useSelector(selectOrderDetails);
+  const currentOrders = isHistory ? history.orders : publicList.orders;
+  const knownOrder = fromList
+    ? currentOrders.find((item) => item.number === number)
+    : undefined;
+  const invalid = !Number.isSafeInteger(number) || number <= 0;
+  useEffect(() => {
+    if (knownOrder || invalid) return;
+    const request = dispatch(loadOrder(number));
+    return (): void => request.abort();
+  }, [dispatch, number, invalid, knownOrder]);
 
-  const ingredients: TIngredient[] = [];
-
+  const orderData = knownOrder ?? (order?.number === number ? order : null);
   /* Готовим данные для отображения */
   const orderInfo = useMemo(() => {
-    if (!orderData || !ingredients.length) return null;
+    if (!orderData) return null;
 
     const date = new Date(orderData.createdAt);
 
@@ -57,9 +71,10 @@ export const OrderInfo = (): React.JSX.Element => {
     };
   }, [orderData, ingredients]);
 
+  if (invalid || (!knownOrder && orderError)) return <p>Заказ не найден</p>;
   if (!orderInfo) {
     return <Preloader />;
   }
 
-  return <OrderInfoUI orderInfo={orderInfo} />;
+  return <OrderInfoUI orderInfo={orderInfo} catalogMessage={catalogMessage} />;
 };

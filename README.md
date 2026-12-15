@@ -1,5 +1,7 @@
 # Стартер на TypeScript для проекта Stellar Burger
 
+[Репозиторий проекта Stellar Burgers на GitHub](https://github.com/aprildy/stellar-burgers)
+
 ## Процедура создания коммита с проверками
 
 При создании коммита автоматически запускаются проверка линтерами `stylelint`, `eslint` и форматирование `prettier`.

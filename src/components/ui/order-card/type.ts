@@ -4,6 +4,7 @@ import type { Location } from 'react-router-dom';
 export type OrderCardUIProps = {
   orderInfo: TOrderInfo;
   maxIngredients: number;
+  hasIngredients?: boolean;
   locationState: { background: Location };
 };
 

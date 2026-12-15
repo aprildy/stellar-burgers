@@ -2,6 +2,7 @@ import type { TIngredient } from '@utils-types';
 
 export type OrderInfoUIProps = {
   orderInfo: TOrderInfo;
+  catalogMessage?: string | null;
 };
 
 type TOrderInfo = {
