@@ -6,13 +6,12 @@ import { useOrders } from '@hooks/useOrders';
 import { useSelector } from '@services/store';
 
 export const ProfileOrders = (): React.JSX.Element => {
-  const { orders, isLoading, error } = useSelector(selectHistory);
+  const { orders, hasLoaded, isLoading, error } = useSelector(selectHistory);
   useOrders('history');
-  if (isLoading && !orders.length) return <Preloader />;
   return (
-    <>
+    <ProfileOrdersUI orders={orders}>
+      {isLoading && !hasLoaded && <Preloader />}
       {error && <p role="alert">Не удалось обновить историю</p>}
-      <ProfileOrdersUI orders={orders} />
-    </>
+    </ProfileOrdersUI>
   );
 };

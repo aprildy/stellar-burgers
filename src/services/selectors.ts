@@ -11,3 +11,10 @@ export const selectFeed = (state: RootState): RootState['feed']['publicList'] =>
 export const selectHistory = (state: RootState): RootState['feed']['history'] =>
   state.feed.history;
 export const selectOrderDetails = (state: RootState): RootState['feed'] => state.feed;
+
+export const selectCatalogMessage = (state: RootState): string | null => {
+  const { ingredients, isLoading, error } = selectCatalog(state);
+  if (isLoading) return 'Загружаем ингредиенты…';
+  if (error) return 'Не удалось загрузить ингредиенты';
+  return ingredients.length ? null : 'Нет ингредиентов';
+};

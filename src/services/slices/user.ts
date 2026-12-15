@@ -7,6 +7,7 @@ import {
   logoutApi,
   updateUserApi,
   refreshToken,
+  resetRefreshSession,
   type TLoginData,
   type TRegisterData,
 } from '@api';
@@ -24,16 +25,23 @@ import type { TUser } from '@utils-types';
 type SessionState = {
   user: TUser | null;
   checked: boolean;
+  redirectAfterLogout: boolean;
   isLoading: boolean;
   error?: string;
 };
-const initialState: SessionState = { user: null, checked: false, isLoading: false };
+const initialState: SessionState = {
+  user: null,
+  checked: false,
+  isLoading: false,
+  redirectAfterLogout: false,
+};
 
 const saveSession = ({
   accessToken,
   refreshToken,
   user,
 }: Awaited<ReturnType<typeof loginUserApi>>): TUser => {
+  resetRefreshSession();
   setCookie('accessToken', accessToken);
   localStorage.setItem('refreshToken', refreshToken);
   return user;
@@ -69,6 +77,7 @@ export const updateUser = createAsyncThunk(
 export const logout = createAsyncThunk('user/logout', async () => {
   const response = await logoutApi();
   if (!response.success) throw new Error('Не удалось выйти');
+  resetRefreshSession();
   deleteCookie('accessToken');
   localStorage.removeItem('refreshToken');
   return null;
@@ -85,6 +94,7 @@ const saveUser = (state: SessionState, action: PayloadAction<TUser | null>): voi
   state.user = action.payload;
   state.isLoading = false;
   state.checked = true;
+  state.redirectAfterLogout = false;
 };
 
 const handleError = (state: SessionState, action: { error: SerializedError }): void => {
@@ -97,6 +107,9 @@ const userSlice = createSlice({
   name: 'user',
   initialState,
   reducers: {
+    completeLogoutRedirect(state) {
+      state.redirectAfterLogout = false;
+    },
     clearError(state) {
       state.error = undefined;
     },
@@ -116,7 +129,10 @@ const userSlice = createSlice({
       .addCase(updateUser.fulfilled, saveUser)
       .addCase(updateUser.rejected, handleError)
       .addCase(logout.pending, startLoading)
-      .addCase(logout.fulfilled, saveUser)
+      .addCase(logout.fulfilled, (state, action) => {
+        saveUser(state, action);
+        state.redirectAfterLogout = true;
+      })
       .addCase(logout.rejected, handleError)
       .addCase(forgotPassword.pending, startLoading)
       .addCase(forgotPassword.fulfilled, (state) => {
@@ -130,5 +146,5 @@ const userSlice = createSlice({
       .addCase(resetPassword.rejected, handleError);
   },
 });
-export const { clearError } = userSlice.actions;
+export const { clearError, completeLogoutRedirect } = userSlice.actions;
 export default userSlice.reducer;

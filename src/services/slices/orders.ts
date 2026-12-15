@@ -12,6 +12,7 @@ export const submitOrder = createAsyncThunk('orders/submit', async (ids: string[
 
 type OrderState = {
   orderRequest: boolean;
+  requestId?: string;
   orderModalData: TOrder | null;
   error?: string;
 };
@@ -22,15 +23,20 @@ const orderSlice = createSlice({
   reducers: { closeOrder: () => initialState },
   extraReducers: (builder) => {
     builder
-      .addCase(submitOrder.pending, (state) => {
+      .addCase(submitOrder.pending, (state, { meta }) => {
+        state.requestId = meta.requestId;
         state.orderRequest = true;
         state.error = undefined;
       })
-      .addCase(submitOrder.fulfilled, (state, { payload }) => {
+      .addCase(submitOrder.fulfilled, (state, { payload, meta }) => {
+        if (state.requestId !== meta.requestId) return;
+        state.requestId = undefined;
         state.orderRequest = false;
         state.orderModalData = payload;
       })
-      .addCase(submitOrder.rejected, (state, { error }) => {
+      .addCase(submitOrder.rejected, (state, { error, meta }) => {
+        if (state.requestId !== meta.requestId) return;
+        state.requestId = undefined;
         state.orderRequest = false;
         state.error = error.message;
       })

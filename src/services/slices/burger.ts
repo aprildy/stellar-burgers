@@ -1,6 +1,7 @@
 import { createSlice, nanoid, type PayloadAction } from '@reduxjs/toolkit';
 
 import { submitOrder } from './orders';
+import { logout } from './user';
 
 import type {
   TConstructorState,
@@ -8,7 +9,10 @@ import type {
   TIngredient,
 } from '@utils-types';
 
-const initialState: TConstructorState = { bun: null, ingredients: [] };
+const initialState: TConstructorState & { orderRequestId?: string } = {
+  bun: null,
+  ingredients: [],
+};
 const burgerSlice = createSlice({
   name: 'burger',
   initialState,
@@ -35,7 +39,19 @@ const burgerSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(submitOrder.fulfilled, () => initialState);
+    builder
+      .addCase(submitOrder.pending, (state, { meta }) => {
+        state.orderRequestId = meta.requestId;
+      })
+      .addCase(submitOrder.fulfilled, (state, { meta }) => {
+        if (state.orderRequestId === meta.requestId) return initialState;
+      })
+      .addCase(submitOrder.rejected, (state, { meta }) => {
+        if (state.orderRequestId === meta.requestId) state.orderRequestId = undefined;
+      })
+      .addCase(logout.fulfilled, (state) => {
+        state.orderRequestId = undefined;
+      });
   },
 });
 export const { addIngredient, removeIngredient, moveIngredient } = burgerSlice.actions;

@@ -1,21 +1,28 @@
-import { selectIngredients, selectOrderDetails } from '@selectors';
+import { selectCatalogMessage, selectIngredients, selectOrderDetails } from '@selectors';
 import { loadOrder } from '@slices/feed';
 import { Preloader, OrderInfoUI } from '@ui';
 import { useMemo, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useMatch, useParams } from 'react-router-dom';
 
 import { useSelector, useDispatch } from '@services/store';
 
 import type { TIngredient } from '@utils-types';
 
-export const OrderInfo = (): React.JSX.Element => {
+export const OrderInfo = ({
+  fromList = false,
+}: {
+  fromList?: boolean;
+}): React.JSX.Element => {
   const number = Number(useParams().number);
+  const isHistory = Boolean(useMatch('/profile/orders/:number'));
   const ingredients = useSelector(selectIngredients);
+  const catalogMessage = useSelector(selectCatalogMessage);
   const dispatch = useDispatch();
   const { publicList, history, order, orderError } = useSelector(selectOrderDetails);
-  const knownOrder =
-    history.orders.find((item) => item.number === number) ??
-    publicList.orders.find((item) => item.number === number);
+  const currentOrders = isHistory ? history.orders : publicList.orders;
+  const knownOrder = fromList
+    ? currentOrders.find((item) => item.number === number)
+    : undefined;
   const invalid = !Number.isSafeInteger(number) || number <= 0;
   useEffect(() => {
     if (knownOrder || invalid) return;
@@ -26,7 +33,7 @@ export const OrderInfo = (): React.JSX.Element => {
   const orderData = knownOrder ?? (order?.number === number ? order : null);
   /* Готовим данные для отображения */
   const orderInfo = useMemo(() => {
-    if (!orderData || !ingredients.length) return null;
+    if (!orderData) return null;
 
     const date = new Date(orderData.createdAt);
 
@@ -69,5 +76,5 @@ export const OrderInfo = (): React.JSX.Element => {
     return <Preloader />;
   }
 
-  return <OrderInfoUI orderInfo={orderInfo} />;
+  return <OrderInfoUI orderInfo={orderInfo} catalogMessage={catalogMessage} />;
 };

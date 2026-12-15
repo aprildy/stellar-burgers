@@ -14,6 +14,7 @@ export const OrderCardUI = memo(function OrderCardUI({
   orderInfo,
   maxIngredients,
   locationState,
+  hasIngredients = true,
 }: OrderCardUIProps): React.JSX.Element {
   return (
     <Link
@@ -67,7 +68,7 @@ export const OrderCardUI = memo(function OrderCardUI({
         </ul>
         <div>
           <span className={`text text_type_digits-default pr-1 ${styles.order_total}`}>
-            {orderInfo.total}
+            {hasIngredients ? orderInfo.total : '—'}
           </span>
           <CurrencyIcon type="primary" />
         </div>

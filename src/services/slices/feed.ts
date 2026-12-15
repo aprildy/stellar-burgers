@@ -6,15 +6,29 @@ import { logout } from './user';
 import type { TFeedState, TOrder } from '@utils-types';
 
 type FeedState = {
-  publicList: TFeedState;
-  history: { orders: TOrder[]; isLoading: boolean; error?: string };
+  publicList: TFeedState & { hasLoaded: boolean };
+  history: {
+    orders: TOrder[];
+    isLoading: boolean;
+    hasLoaded: boolean;
+    requestId?: string;
+    error?: string;
+  };
+  orderRequestId?: string;
   order: TOrder | null;
   orderError?: string;
 };
 
 const initialState: FeedState = {
-  publicList: { orders: [], total: 0, totalToday: 0, isLoading: false, error: null },
-  history: { orders: [], isLoading: false },
+  publicList: {
+    orders: [],
+    total: 0,
+    totalToday: 0,
+    hasLoaded: false,
+    isLoading: false,
+    error: null,
+  },
+  history: { orders: [], isLoading: false, hasLoaded: false },
   order: null,
 };
 
@@ -43,32 +57,45 @@ const feedSlice = createSlice({
         state.publicList.error = null;
       })
       .addCase(loadFeed.fulfilled, (state, { payload }) => {
-        state.publicList = { ...payload, isLoading: false, error: null };
+        state.publicList = {
+          ...payload,
+          isLoading: false,
+          hasLoaded: true,
+          error: null,
+        };
       })
       .addCase(loadFeed.rejected, (state, { error }) => {
         state.publicList.isLoading = false;
         state.publicList.error = error.message;
       })
-      .addCase(loadHistory.pending, (state) => {
+      .addCase(loadHistory.pending, (state, { meta }) => {
+        state.history.requestId = meta.requestId;
         state.history.isLoading = true;
         state.history.error = undefined;
       })
-      .addCase(loadHistory.fulfilled, (state, { payload }) => {
-        if (state.history.isLoading)
-          state.history = { orders: payload, isLoading: false };
+      .addCase(loadHistory.fulfilled, (state, { payload, meta }) => {
+        if (state.history.requestId !== meta.requestId) return;
+        state.history = { orders: payload, isLoading: false, hasLoaded: true };
       })
-      .addCase(loadHistory.rejected, (state, { error }) => {
+      .addCase(loadHistory.rejected, (state, { error, meta }) => {
+        if (state.history.requestId !== meta.requestId) return;
+        state.history.requestId = undefined;
         state.history.isLoading = false;
         state.history.error = error.message;
       })
-      .addCase(loadOrder.pending, (state) => {
+      .addCase(loadOrder.pending, (state, { meta }) => {
+        state.orderRequestId = meta.requestId;
         state.order = null;
         state.orderError = undefined;
       })
-      .addCase(loadOrder.fulfilled, (state, { payload }) => {
+      .addCase(loadOrder.fulfilled, (state, { payload, meta }) => {
+        if (state.orderRequestId !== meta.requestId) return;
+        state.orderRequestId = undefined;
         state.order = payload;
       })
       .addCase(loadOrder.rejected, (state, { error, meta }) => {
+        if (state.orderRequestId !== meta.requestId) return;
+        state.orderRequestId = undefined;
         if (!meta.aborted) state.orderError = error.message;
       })
       .addCase(logout.fulfilled, () => initialState);
