@@ -70,7 +70,7 @@ describe('Редьюсер конструктора бургера', () => {
 
   test.each([
     { from: -1, to: 0 },
-    { from: 1, to: 2 },
+    { from: 0, to: 2 },
   ])('сохраняет порядок при выходе за границы ($from → $to)', (positions) => {
     expect(burgerReducer(burger, moveIngredient(positions))).toEqual(burger);
   });
