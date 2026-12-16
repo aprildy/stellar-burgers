@@ -35,7 +35,9 @@ const catalogSlice = createSlice({
       })
       .addCase(loadIngredients.rejected, (state, { error }) => {
         state.isLoading = false;
-        state.error = error.message ?? 'Ошибка загрузки ингредиентов';
+        state.error = error.message?.trim()
+          ? error.message
+          : 'Ошибка загрузки ингредиентов';
       });
   },
 });

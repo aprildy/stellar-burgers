@@ -74,6 +74,7 @@ export default defineConfig({
   /* Run your local dev server before starting the tests */
   webServer: {
     command: 'npm run start',
+    env: { BURGER_API_URL: 'https://burger.education-services.ru/api' },
     url: 'http://localhost:4000',
     reuseExistingServer: !process.env.CI,
   }
